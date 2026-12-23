@@ -1,6 +1,6 @@
 # easyeda-pcb-layout
 
-面向 AI Agent 的嘉立创 EDA 双层刚性 PCB 布局、布线与生产复核 Skill。
+面向 AI Agent 的嘉立创 EDA 原理图绘制与重绘、双层刚性 PCB 布局布线及生产复核 Skill。
 
 > 嘉立创 EDA AI 生态热身赛参赛项目
 
@@ -10,6 +10,7 @@
 
 ## 作品价值
 
+- **把原理图画成可读的电路**。参照目标图面分区，围绕引脚放置配套器件，块内用真实导线连接。分别核对逐脚网表和放大图，可单独完成原理图任务。
 - **给 Agent 一套完整流程**：覆盖新建板卡、局部修改、设计审查和生产导出，不用同一套动作处理所有任务。
 - **把设计经验变成检查门禁**：通过 C1～C18 检查连接、间距、回流、载流、机械、丝印和生产文件。
 - **优先使用成熟工具**：关键网络先规划，其余连接可走 Freerouting 的 DSN → SES 工作流，不让临时编写的 BFS / A* 承担全板布线。
@@ -25,7 +26,9 @@
    ↓
 调用嘉立创 EDA CLI / MCP 读取或修改真实工程
    ↓
-必要时通过 DSN → SES 使用 Freerouting
+仅原理图任务逐块核对网表和 C16，到此结束
+   ↓ 需要 PCB 设计时
+规划布局、回流与布线，必要时通过 DSN → SES 使用 Freerouting
    ↓
 按 C1～C18 复核并保存当前修订的证据
 ```
@@ -34,7 +37,7 @@
 
 ## 适用范围与限制
 
-当前规则主要面向板厚约 1.6 mm、约 1 oz 铜厚、常规机械锣边的双层刚性 FR-4。
+可单独新绘、重排或审查原理图。PCB 部分主要面向板厚约 1.6 mm、约 1 oz 铜厚、常规机械锣边的双层刚性 FR-4。
 
 不直接覆盖四层及以上、受控阻抗、射频天线、高压隔离、柔性板、盘中孔、半孔和厚铜。USB 等差分信号可以按本 Skill 检查对称性、换层和参考面，但这不证明阻抗达标。
 
@@ -46,6 +49,7 @@
 
 - 支持加载 Skills 并能调用外部工具的 Agent 宿主；
 - 嘉立创 EDA 专业版，以及当前环境真实可用的 CLI 或 MCP 能力；
+- 可选的原理图局部导线检查脚本使用 Python 3.9 及以上版本，无第三方依赖。
 - 需要外部自动布线时，另行安装 Freerouting 及其运行环境；AT32F415 案例记录使用 Freerouting 2.6.0。
 
 单页重绘案例记录使用嘉立创 EDA 专业版 4.1.128，早期记录使用 4.1.126。其他版本应先读取安装版帮助和 API 文档，不应直接复刻旧命令或参数。
@@ -56,7 +60,7 @@
 git clone https://github.com/qiao-1f/easyeda-pcb-layout.git
 ```
 
-把整个 `easyeda-pcb-layout` 目录部署到宿主的 skills 目录，保留 `SKILL.md` 与 `references/` 的相对结构，然后重启宿主。不要只复制 `SKILL.md` 而遗漏其引用的参考文档。
+把整个 `easyeda-pcb-layout` 目录部署到宿主的 skills 目录，保留 `SKILL.md`、`references/` 和 `scripts/` 的相对结构。已有会话请让宿主重新加载磁盘上的技能，避免沿用旧规则。
 
 DeepSeek Harness 示例：
 
@@ -68,7 +72,16 @@ C:\Users\<用户名>\.dsh\skills\easyeda-pcb-layout\
 
 ## 快速使用
 
-先打开目标工程，确认 Agent 能访问真实工程和当前活动文档。第一次建议只读审查：
+先打开目标工程，确认 Agent 能访问真实工程和当前活动文档。可以只重绘原理图。
+
+```text
+使用 easyeda-pcb-layout，先读 references/schematic-layout.md 并查看局部画法示例。
+按给定参考图的风格，在副本中把小型学习板重绘为横向 A4 单页，保留本板网表与器件关联。
+先做接口与稳压，框内实际连线，核对每块的逐脚差异和放大图后再继续。
+交付原生原理图、全页 PDF、局部图与验收记录。不要更新 PCB。
+```
+
+如需只读审查双层板，可以这样指定范围。
 
 ```text
 使用 easyeda-pcb-layout 审查当前嘉立创 EDA 双层板。
@@ -98,6 +111,8 @@ C:\Users\<用户名>\.dsh\skills\easyeda-pcb-layout\
 | 文件 | 内容 |
 |---|---|
 | [SKILL.md](SKILL.md) | Agent 核心入口：任务分类、设计流程、载流核算、C1～C18 和证据规则 |
+| [原理图分区与连线规范](references/schematic-layout.md) | 单页排版、块内实线、CC2530 例子、[局部画法示例](references/schematic-branches.png) 和 C16 验收 |
+| [原理图导线路径检查](scripts/check_schematic_paths.py) | 只读检查 `.esch2` 中指定引脚之间的真实线段，区分同名网标与局部实线 |
 | [双层 PCB 验收清单](references/acceptance-checklist.md) | 工程、机械、电气、DRC、丝印、BOM、坐标和生产输出的详细清单 |
 | [制造参数与规则设置](references/manufacturing-parameters.md) | 公开工艺能力与常规起步值的对照及官方资料入口 |
 | [布局与信号走线参考](references/placement-and-routing.md) | 器件相邻关系、功能分区、特殊器件、差分和回流设计 |
